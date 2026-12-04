@@ -17,6 +17,7 @@ import ErrorMessage from "../components/ui/ErrorMessage";
 import EmptyState from "../components/ui/EmptyState";
 import useDebounce from "../hooks/useDebounce";
 import useFetch from "../hooks/useFetch";
+import { downloadCsv } from "../utils/csv";
 export default function InventoryPage({
   onOpen,
 }: {
@@ -68,7 +69,30 @@ export default function InventoryPage({
           <h1>Inventory</h1>
           <p>Manage your stock, costs, and reorder levels.</p>
         </div>
-        <Button onClick={() => setAdding(true)}>＋ Add item</Button>
+        <div style={{ display: "flex", gap: "0.5rem" }}>
+          <Button
+            className="secondary"
+            onClick={() =>
+              downloadCsv(
+                "inventory.csv",
+                ["Name", "Category", "Unit", "Quantity", "Min Stock", "Unit Cost", "Value"],
+                items.map((item) => [
+                  item.name,
+                  item.categoryName,
+                  item.unit,
+                  item.quantity,
+                  item.minStock,
+                  item.unitCost,
+                  (item.quantity * item.unitCost).toFixed(2),
+                ]),
+              )
+            }
+            disabled={items.length === 0}
+          >
+            Export CSV
+          </Button>
+          <Button onClick={() => setAdding(true)}>＋ Add item</Button>
+        </div>
       </div>
       <div className="inventory-toolbar">
         <div>

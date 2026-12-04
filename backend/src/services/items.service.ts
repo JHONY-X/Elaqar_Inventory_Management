@@ -7,6 +7,10 @@ export async function listItems(filters: {
   categoryId?: number;
   stock: "all" | "in_stock" | "low" | "out";
 }) {
+  const trimmedSearch = filters.search?.trim();
+  const escapedSearch = trimmedSearch
+    ? `%${trimmedSearch.replace(/[\\%_]/g, "\\$&")}%`
+    : null;
   const { rows } = await pool.query(
     `SELECT ${columns}
      FROM inventory_items i JOIN categories c ON c.id=i.category_id
@@ -15,12 +19,12 @@ export async function listItems(filters: {
          OR ($1 = 'out' AND i.quantity = 0)
          OR ($1 = 'low' AND i.quantity > 0 AND i.quantity <= i.min_stock)
          OR ($1 = 'in_stock' AND i.quantity > i.min_stock))
-       AND ($2::text IS NULL OR i.name ILIKE $2)
+       AND ($2::text IS NULL OR i.name ILIKE $2 ESCAPE '\\')
        AND ($3::int IS NULL OR i.category_id = $3)
      ORDER BY i.name`,
     [
       filters.stock,
-      filters.search ? `%${filters.search}%` : null,
+      escapedSearch,
       filters.categoryId ?? null,
     ],
   );

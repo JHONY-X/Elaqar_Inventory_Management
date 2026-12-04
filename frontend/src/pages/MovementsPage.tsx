@@ -9,6 +9,7 @@ import Modal from "../components/ui/Modal";
 import Spinner from "../components/ui/Spinner";
 import ErrorMessage from "../components/ui/ErrorMessage";
 import useFetch from "../hooks/useFetch";
+import { downloadCsv } from "../utils/csv";
 export default function MovementsPage() {
   const [adding, setAdding] = useState(false);
   const fetchMovementPage = useCallback(
@@ -35,7 +36,29 @@ export default function MovementsPage() {
           <h1>Stock movements</h1>
           <p>A complete record of stock received and used.</p>
         </div>
-        <Button onClick={() => setAdding(true)}>＋ Record movement</Button>
+        <div style={{ display: "flex", gap: "0.5rem" }}>
+          <Button
+            className="secondary"
+            onClick={() =>
+              downloadCsv(
+                "stock-movements.csv",
+                ["Item", "Type", "Quantity", "Reason", "Resulting Stock", "Date"],
+                movements.map((m) => [
+                  m.itemName,
+                  m.type,
+                  m.quantity,
+                  m.reason,
+                  m.quantityAfter,
+                  m.createdAt,
+                ]),
+              )
+            }
+            disabled={movements.length === 0}
+          >
+            Export CSV
+          </Button>
+          <Button onClick={() => setAdding(true)}>＋ Record movement</Button>
+        </div>
       </div>
       <div className="inventory-toolbar">
         <div>

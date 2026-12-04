@@ -11,16 +11,29 @@ import { getItem } from "./api/items.api";
 import { getMovements } from "./api/movements.api";
 import type { Item } from "./types";
 import useFetch from "./hooks/useFetch";
-type Page = "dashboard" | "inventory" | "movements" | "detail";
+type Page = "dashboard" | "inventory" | "movements" | "detail" | "not_found";
+
+function parseHash(hash: string): { page: Page; itemId?: number } {
+  const raw = hash.replace(/^#/, "");
+  if (!raw || raw === "dashboard") return { page: "dashboard" };
+  if (raw === "inventory") return { page: "inventory" };
+  if (raw === "movements") return { page: "movements" };
+  if (raw === "detail") return { page: "detail" };
+  const match = /^inventory\/(\d+)$/.exec(raw);
+  if (match) return { page: "detail", itemId: Number(match[1]) };
+  return { page: "not_found" };
+}
+
 export default function App() {
-  const [page, setPage] = useState<Page>(
-    (location.hash.slice(1) as Page) || "dashboard",
+  const [route, setRoute] = useState<{ page: Page; itemId?: number }>(() =>
+    parseHash(location.hash),
   );
   const [selected, setSelected] = useState<Item>();
+  const page = route.page;
   const navigate = useCallback((next: string) => {
-    const target = (next as Page) || "dashboard";
-    setPage(target);
-    location.hash = target;
+    const parsed = parseHash(next);
+    setRoute(parsed);
+    location.hash = next || "dashboard";
   }, []);
   const fetchDashboard = useCallback(() => getDashboard(), []);
   const {
@@ -29,16 +42,21 @@ export default function App() {
     reload: loadDashboard,
   } = useFetch(fetchDashboard);
   useEffect(() => {
-    const handler = () =>
-      setPage((location.hash.slice(1) as Page) || "dashboard");
+    if (page === "dashboard") {
+      void loadDashboard();
+    }
+  }, [page, loadDashboard]);
+  useEffect(() => {
+    const handler = () => setRoute(parseHash(location.hash));
     window.addEventListener("hashchange", handler);
     return () => window.removeEventListener("hashchange", handler);
   }, []);
   const openItem = (item: Item) => {
     setSelected(item);
-    setPage("detail");
-    location.hash = "detail";
+    setRoute({ page: "detail", itemId: item.id });
+    location.hash = `inventory/${item.id}`;
   };
+  const detailItemId = route.itemId ?? selected?.id;
   return (
     <Layout page={page} onNavigate={navigate}>
       {page === "dashboard" ? (
@@ -60,13 +78,16 @@ export default function App() {
         <InventoryPage onOpen={openItem} />
       ) : page === "movements" ? (
         <MovementsPage />
-      ) : selected ? (
+      ) : page === "detail" && detailItemId ? (
         <ItemDetailLoader
-          itemId={selected.id}
+          itemId={detailItemId}
           onBack={() => navigate("inventory")}
         />
       ) : (
-        <Spinner />
+        <ErrorMessage
+          message="Page or item not found"
+          onRetry={() => navigate("dashboard")}
+        />
       )}
     </Layout>
   );
